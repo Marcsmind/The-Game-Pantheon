@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Pantheon: Video Game Meta-Analysis</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@400;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind Configuration -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        bgMain: '#F9F7F2',
+                        bgCard: '#FFFFFF',
+                        primary: '#2D3748',
+                        secondary: '#A0AEC0',
+                        accent: '#C5A365', 
+                        accentHover: '#B08D55',
+                        softHighlight: '#EDF2F7',
+                        textMain: '#1A202C',
+                        textMuted: '#718096',
+                        scoreCritic: '#48BB78',
+                        scoreUser: '#4299E1'
+                    },
+                    fontFamily: {
+                        sans: ['DM Sans', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Style Overrides -->
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #CBD5E0; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background-color: #A0AEC0; }
+        
+        .chart-container { position: relative; width: 100%; max-width: 600px; height: 300px; margin: 0 auto; }
+        @media (min-width: 768px) { .chart-container { height: 350px; } }
+
+        /* Mobile Modal Animation helpers */
+        .modal-enter { animation: fadeScaleIn 0.2s ease-out forwards; }
+        @keyframes fadeScaleIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="bg-bgMain text-textMain font-sans antialiased selection:bg-accent selection:text-white">
+
+    <!-- Header -->
+    <header class="w-full bg-white border-b border-gray-200 py-6 px-4 sm:px-6 lg:px-8">
+        <div class="max-w-7xl mx-auto text-center">
+            <h1 class="text-3xl md:text-5xl font-serif font-bold text-primary mb-2 tracking-tight">The Pantheon</h1>
+            <p class="text-sm md:text-lg text-textMuted max-w-2xl mx-auto font-medium">Meta-Analysis of Video Game Rankings (2026 Edition)</p>
+            <div class="mt-4 flex flex-wrap justify-center gap-2 text-xs text-textMuted">
+                <span class="px-3 py-1 bg-gray-100 rounded-full">Aggregate Data</span>
+                <span class="px-3 py-1 bg-gray-100 rounded-full">Critics vs. Public</span>
+                <span class="px-3 py-1 bg-gray-100 rounded-full">Top 25</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Dashboard Main -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-10">
+        
+        <!-- Controls -->
+        <div class="mb-6 flex flex-col sm:flex-row justify-between items-center space-y-4 sm:space-y-0 sticky top-0 z-20 bg-bgMain py-2 sm:static">
+            <h2 class="text-xl md:text-2xl font-serif font-bold text-primary self-start sm:self-center">Rankings Explorer</h2>
+            <div class="flex space-x-1 bg-gray-200 p-1 rounded-lg w-full sm:w-auto overflow-x-auto">
+                <button id="tab-general" class="flex-1 sm:flex-none px-3 py-2 rounded-md text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap bg-white shadow-sm text-primary" onclick="switchTab('general')">
+                    Top 25 General
+                </button>
+                <button id="tab-story" class="flex-1 sm:flex-none px-3 py-2 rounded-md text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap text-textMuted hover:text-primary" onclick="switchTab('story')">
+                    Story (Critics)
+                </button>
+                <button id="tab-public" class="flex-1 sm:flex-none px-3 py-2 rounded-md text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap text-textMuted hover:text-primary" onclick="switchTab('public')">
+                    Story (Public)
+                </button>
+            </div>
+        </div>
+
+        <!-- Content Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 h-auto lg:h-[800px]">
+            
+            <!-- LIST COLUMN -->
+            <div class="lg:col-span-5 h-[600px] lg:h-full flex flex-col bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden">
+                <div class="p-4 border-b border-gray-100 bg-gray-50">
+                    <h3 id="list-title" class="font-bold text-lg text-primary">Critical Consensus</h3>
+                    <p id="list-desc" class="text-xs text-textMuted">Ranking based on aggregate professional review scores.</p>
+                </div>
+                <div id="ranking-list" class="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-2 pb-20 lg:pb-2">
+                    <!-- JS Injected -->
+                </div>
+            </div>
+
+            <!-- DETAIL VIEW CONTAINER -->
+            <!-- 
+                RESPONSIVE LOGIC:
+                Mobile (<lg): fixed inset-0 z-50 (Modal behavior), hidden by default.
+                Desktop (>=lg): static col-span-7 block (Column behavior), visible by default.
+            -->
+            <div id="detail-view-container" class="hidden lg:flex lg:col-span-7 fixed inset-0 z-50 bg-primary/80 backdrop-blur-sm lg:backdrop-blur-none lg:bg-transparent lg:static lg:h-full items-center justify-center p-4 lg:p-0 transition-opacity duration-200">
+                
+                <!-- DETAIL CARD -->
+                <div id="inspector-card" class="bg-white rounded-xl shadow-2xl lg:shadow-lg border border-gray-100 w-full max-w-lg lg:max-w-none h-auto max-h-[85vh] lg:h-full lg:max-h-full flex flex-col relative overflow-hidden modal-enter lg:animate-none">
+                    
+                    <!-- Mobile Close Button -->
+                    <button onclick="closeModal()" class="lg:hidden absolute top-3 right-3 z-20 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-full p-2 shadow-sm transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+
+                    <!-- Background Decor -->
+                    <div class="absolute top-0 right-0 w-32 h-32 bg-accent opacity-5 rounded-bl-full -mr-8 -mt-8 pointer-events-none"></div>
+
+                    <!-- Empty State (Desktop Only) -->
+                    <div id="empty-state" class="hidden flex-col items-center justify-center h-full text-center text-textMuted p-8">
+                        <span class="text-4xl mb-4">👆</span>
+                        <p>Select a game from the list to view its analysis.</p>
+                    </div>
+
+                    <!-- Active Content State -->
+                    <div id="active-state" class="flex flex-col h-full overflow-hidden">
+                        
+                        <!-- Header Section (Scrollable on mobile if needed, but usually fixed) -->
+                        <div class="p-6 sm:p-8 pb-0">
+                            <div class="flex justify-between items-start mb-4">
+                                <div class="pr-8 lg:pr-0">
+                                    <div class="flex items-center space-x-3 mb-1">
+                                        <span id="game-rank" class="text-3xl font-serif font-bold text-accent">#1</span>
+                                        <h2 id="game-title" class="text-2xl sm:text-3xl font-bold text-primary leading-tight">Title</h2>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-textMuted mt-2">
+                                        <span id="game-year" class="bg-gray-100 px-2 py-0.5 rounded">Year</span>
+                                        <span id="game-genre" class="bg-gray-100 px-2 py-0.5 rounded">Genre</span>
+                                        <span id="game-dev" class="hidden sm:inline-block">Dev</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Scores Grid -->
+                            <div class="grid grid-cols-2 gap-3 mb-6">
+                                <div class="bg-green-50 p-3 rounded-lg border border-green-100 text-center sm:text-left">
+                                    <span class="block text-[10px] font-bold text-green-700 uppercase tracking-wide">Avg Critic</span>
+                                    <span id="score-critic" class="text-2xl sm:text-3xl font-bold text-green-600">99</span>
+                                </div>
+                                <div class="bg-blue-50 p-3 rounded-lg border border-blue-100 text-center sm:text-left">
+                                    <span class="block text-[10px] font-bold text-blue-700 uppercase tracking-wide">Avg User</span>
+                                    <span id="score-user" class="text-2xl sm:text-3xl font-bold text-blue-600">9.0</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Scrollable Description Body -->
+                        <div class="flex-grow overflow-y-auto px-6 sm:px-8 custom-scrollbar">
+                            <div class="pb-6">
+                                <div class="mb-5">
+                                    <h4 id="reason-label" class="font-bold text-primary mb-2 text-sm uppercase tracking-wider">Analysis</h4>
+                                    <p id="game-reasoning" class="text-textMain text-base sm:text-lg leading-relaxed border-l-4 border-accent pl-4 py-2 bg-bgMain rounded-r-lg shadow-sm">
+                                        Rationale text goes here.
+                                    </p>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-textMuted text-xs uppercase mb-1">Overview</h4>
+                                    <p id="game-desc" class="text-textMuted text-sm leading-relaxed">
+                                        Description text.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Footer / Focus Bar -->
+                        <div class="p-6 sm:p-8 pt-4 border-t border-gray-100 bg-white z-10">
+                            <h4 class="text-xs font-bold text-textMuted uppercase mb-2 text-center">Consensus Focus</h4>
+                            <div class="relative pt-1">
+                                <div class="flex mb-1 items-center justify-between">
+                                    <span class="text-[10px] font-semibold text-primary">Narrative</span>
+                                    <span class="text-[10px] font-semibold text-primary">Mechanics</span>
+                                </div>
+                                <div class="overflow-hidden h-2 text-xs flex rounded bg-gray-200">
+                                    <div id="game-focus-bar" style="width: 50%" class="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-accent transition-all duration-500"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Mobile Backdrop Click Area (to close) -->
+                <div class="lg:hidden absolute inset-0 -z-10" onclick="closeModal()"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Visualizations -->
+    <section class="bg-white border-t border-gray-200 py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="mb-8 max-w-3xl mx-auto lg:mx-0 text-center lg:text-left">
+                <h2 class="text-2xl md:text-3xl font-serif font-bold text-primary mb-2">Meta-Data Synthesis</h2>
+                <p class="text-sm text-textMuted">Analysis of the composition of the currently selected list.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div class="flex flex-col">
+                    <h3 class="text-sm font-bold text-primary mb-3 text-center uppercase tracking-wide">Genre Composition</h3>
+                    <div class="bg-bgMain rounded-xl p-2 sm:p-4 shadow-inner flex-grow flex items-center justify-center">
+                        <div class="chart-container">
+                            <canvas id="genreChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex flex-col">
+                    <h3 class="text-sm font-bold text-primary mb-3 text-center uppercase tracking-wide">Release Era Distribution</h3>
+                    <div class="bg-bgMain rounded-xl p-2 sm:p-4 shadow-inner flex-grow flex items-center justify-center">
+                        <div class="chart-container">
+                            <canvas id="eraChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- JS Logic -->
+    <script>
+        // --- DATASET ---
+        const gamesDB = [
+            // TOP 25 GENERAL
+            {
+                id: "zelda_oot",
+                defaultTitle: "The Legend of Zelda: Ocarina of Time",
+                year: 1998, genre: "Action-Adventure", dev: "Nintendo EAD", critic: 99, user: 9.1,
+                ranks: { general: 1, story: 0, public: 0 },
+                reasons: { general: "Historical singularity; defined 3D movement and combat." },
+                focus: 40
+            },
+            {
+                id: "soulcalibur",
+                defaultTitle: "SoulCalibur",
+                year: 1999, genre: "Fighting", dev: "Namco", critic: 98, user: 8.6,
+                ranks: { general: 2, story: 0, public: 0 },
+                reasons: { general: "The peak of arcade-to-console translation; unmatched mechanics." },
+                focus: 100
+            },
+            {
+                id: "gta_iv",
+                defaultTitle: "Grand Theft Auto IV",
+                year: 2008, genre: "Action", dev: "Rockstar North", critic: 98, user: 8.2,
+                ranks: { general: 3, story: 14, public: 0 },
+                reasons: { general: "Narrative maturity and physics simulation (Euphoria engine)." },
+                focus: 50
+            },
+            {
+                id: "mario_galaxy",
+                defaultTitle: "Super Mario Galaxy",
+                year: 2007, genre: "Platformer", dev: "Nintendo EAD Tokyo", critic: 97, user: 9.0,
+                ranks: { general: 4, story: 0, public: 0 },
+                reasons: { general: "Reinvention of the platformer via spherical gravity mechanics." },
+                focus: 100
+            },
+            {
+                id: "mario_galaxy_2",
+                defaultTitle: "Super Mario Galaxy 2",
+                year: 2010, genre: "Platformer", dev: "Nintendo EAD Tokyo", critic: 97, user: 9.1,
+                ranks: { general: 5, story: 0, public: 0 },
+                reasons: { general: "Refinement of the Galaxy formula; density of level design." },
+                focus: 100
+            },
+            {
+                id: "botw",
+                defaultTitle: "The Legend of Zelda: Breath of the Wild",
+                year: 2017, genre: "Action-Adventure", dev: "Nintendo EPD", critic: 97, user: 8.7,
+                ranks: { general: 6, story: 0, public: 0 },
+                reasons: { general: "Paradigm shift in open-world 'chemistry' and exploration." },
+                focus: 80
+            },
+            {
+                id: "thps3",
+                defaultTitle: "Tony Hawk's Pro Skater 3",
+                year: 2001, genre: "Sports", dev: "Neversoft", critic: 97, user: 8.5,
+                ranks: { general: 7, story: 0, public: 0 },
+                reasons: { general: "Perfection of the arcade 'flow state' via the revert mechanic." },
+                focus: 100
+            },
+            {
+                id: "rdr2",
+                defaultTitle: "Red Dead Redemption 2",
+                year: 2018, genre: "Action-Adventure", dev: "Rockstar Studios", critic: 97, user: 8.8,
+                ranks: { general: 8, story: 8, public: 5 },
+                reasons: { 
+                    general: "Unmatched technical fidelity and narrative integration.",
+                    story: "A tragedy about the end of the outlaw era. Critics highlight the script's maturity and Arthur Morgan's redemption arc.",
+                    public: "IMDb #1 (9.7). Arthur Morgan is frequently voted the best protagonist of all time. Users embrace the 'slow' pacing as immersion."
+                },
+                focus: 30
+            },
+            {
+                id: "gta_v",
+                defaultTitle: "Grand Theft Auto V",
+                year: 2013, genre: "Action", dev: "Rockstar North", critic: 97, user: 7.8,
+                ranks: { general: 9, story: 0, public: 0 },
+                reasons: { general: "Cultural ubiquity and the 'three-protagonist' narrative structure." },
+                focus: 60
+            },
+            {
+                id: "metroid_prime",
+                defaultTitle: "Metroid Prime",
+                year: 2002, genre: "Adventure", dev: "Retro Studios", critic: 97, user: 8.9,
+                ranks: { general: 10, story: 0, public: 0 },
+                reasons: { general: "Successful translation of 2D exploration into 3D first-person design." },
+                focus: 80
+            },
+            {
+                id: "mario_odyssey",
+                defaultTitle: "Super Mario Odyssey",
+                year: 2017, genre: "Platformer", dev: "Nintendo EPD", critic: 97, user: 8.9,
+                ranks: { general: 11, story: 0, public: 0 },
+                reasons: { general: "Celebration of Mario's history; 'capture' mechanic innovation." },
+                focus: 100
+            },
+            {
+                id: "halo_ce",
+                defaultTitle: "Halo: Combat Evolved",
+                year: 2001, genre: "FPS", dev: "Bungie", critic: 97, user: 8.5,
+                ranks: { general: 12, story: 0, public: 0 },
+                reasons: { general: "Defined the console FPS; regenerating health and 'golden triangle.'" },
+                focus: 70
+            },
+            {
+                id: "hl2",
+                defaultTitle: "Half-Life 2",
+                year: 2004, genre: "FPS", dev: "Valve", critic: 96, user: 9.1,
+                ranks: { general: 13, story: 0, public: 0 },
+                reasons: { general: "Physics-based gameplay (Gravity Gun) and seamless storytelling." },
+                focus: 50
+            },
+            {
+                id: "bioshock",
+                defaultTitle: "BioShock",
+                year: 2007, genre: "FPS", dev: "Irrational Games", critic: 96, user: 8.9,
+                ranks: { general: 14, story: 4, public: 0 },
+                reasons: { 
+                    general: "Deconstruction of player agency; environmental storytelling masterpiece.",
+                    story: "Famous for the 'Would you kindly' twist that deconstructed the nature of objectives and player agency in linear shooters."
+                },
+                focus: 40
+            },
+            {
+                id: "goldeneye",
+                defaultTitle: "GoldenEye 007",
+                year: 1997, genre: "FPS", dev: "Rare", critic: 96, user: 8.2,
+                ranks: { general: 15, story: 0, public: 0 },
+                reasons: { general: "Proof of concept for console FPS; objective-based missions." },
+                focus: 90
+            },
+            {
+                id: "uncharted_2",
+                defaultTitle: "Uncharted 2: Among Thieves",
+                year: 2009, genre: "Action-Adventure", dev: "Naughty Dog", critic: 96, user: 8.8,
+                ranks: { general: 16, story: 0, public: 0 },
+                reasons: { general: "The 'playable summer blockbuster'; cinematic pacing standard." },
+                focus: 50
+            },
+            {
+                id: "re4",
+                defaultTitle: "Resident Evil 4",
+                year: 2005, genre: "Horror", dev: "Capcom", critic: 96, user: 9.1,
+                ranks: { general: 17, story: 0, public: 0 },
+                reasons: { general: "Revolutionized third-person shooters with over-the-shoulder camera." },
+                focus: 70
+            },
+            {
+                id: "bg3",
+                defaultTitle: "Baldur's Gate 3",
+                year: 2023, genre: "RPG", dev: "Larian Studios", critic: 96, user: 9.5,
+                ranks: { general: 18, story: 13, public: 2 },
+                reasons: { 
+                    general: "Modern CRPG standard; systemic depth and narrative reactivity.",
+                    story: "Praised for translating tabletop freedom to digital form, allowing unprecedented narrative branching and reactivity.",
+                    public: "SteamDB #1 Story Rich. Users value the sheer volume of choices and lack of microtransactions. It is the reigning champion of user-rated RPGs."
+                },
+                focus: 45
+            },
+            {
+                id: "orange_box",
+                defaultTitle: "The Orange Box",
+                year: 2007, genre: "Compilation", dev: "Valve", critic: 96, user: 9.2,
+                ranks: { general: 19, story: 0, public: 0 },
+                reasons: { general: "Value proposition; included HL2, Portal, and Team Fortress 2." },
+                focus: 60
+            },
+            {
+                id: "tekken_3",
+                defaultTitle: "Tekken 3",
+                year: 1998, genre: "Fighting", dev: "Namco", critic: 96, user: 8.4,
+                ranks: { general: 20, story: 0, public: 0 },
+                reasons: { general: "Accessible depth; regarded as the peak of PS1 fighting games." },
+                focus: 100
+            },
+            {
+                id: "mass_effect_2",
+                defaultTitle: "Mass Effect 2",
+                titles: { public: "Mass Effect: Legendary Edition" },
+                year: 2010, genre: "RPG", dev: "BioWare", critic: 96, user: 9.0,
+                ranks: { general: 21, story: 7, public: 11 },
+                reasons: { 
+                    general: "The 'Suicide Mission' structure; importable save states.",
+                    story: "The 'Suicide Mission' structure created real stakes for every crew member, making character loyalty mechanics central to the plot.",
+                    public: "Reddit 'Best Story' Threads. Users view the trilogy as a single entity. The emotional investment across three games creates unmatched bonds."
+                },
+                focus: 40
+            },
+            {
+                id: "zelda_totk",
+                defaultTitle: "The Legend of Zelda: Tears of the Kingdom",
+                year: 2023, genre: "Action-Adventure", dev: "Nintendo EPD", critic: 96, user: 8.4,
+                ranks: { general: 22, story: 0, public: 0 },
+                reasons: { general: "Expansion of BotW physics with complex construction mechanics." },
+                focus: 80
+            },
+            {
+                id: "elden_ring",
+                defaultTitle: "Elden Ring",
+                year: 2022, genre: "RPG", dev: "FromSoftware", critic: 96, user: 8.0,
+                ranks: { general: 23, story: 0, public: 0 },
+                reasons: { general: "Transposition of 'Souls' combat into a vast, mysterious open world." },
+                focus: 90
+            },
+            {
+                id: "expedition_33",
+                defaultTitle: "Clair Obscur: Expedition 33",
+                year: 2025, genre: "RPG", dev: "Sandfall Interactive", critic: 95, user: 9.6,
+                ranks: { general: 24, story: 14, public: 13 },
+                reasons: { 
+                    general: "2025 GOTY; successful hybrid of turn-based and real-time RPG.",
+                    story: "The 2025 breakout hit. Its surreal story about a 'Paintress' erasing people by age swept narrative awards for emotional depth.",
+                    public: "Metacritic User 9.6. As of early 2026, the fresh favorite. Users are enamored with the 'Paintress' storyline and hybrid combat."
+                },
+                focus: 40
+            },
+            {
+                id: "mgsv",
+                defaultTitle: "Metal Gear Solid V: The Phantom Pain",
+                year: 2015, genre: "Action", dev: "Kojima Productions", critic: 95, user: 8.2,
+                ranks: { general: 25, story: 0, public: 0 },
+                reasons: { general: "Systemic stealth perfection despite narrative incompleteness." },
+                focus: 80
+            },
+            // STORY CRITIC EXCLUSIVES
+            {
+                id: "disco_elysium",
+                defaultTitle: "Disco Elysium",
+                titles: { public: "Disco Elysium: The Final Cut" },
+                year: 2019, genre: "RPG", dev: "ZA/UM", critic: 97, user: 8.9,
+                ranks: { general: 0, story: 1, public: 7 },
+                reasons: { 
+                    story: "A dialogue-heavy RPG where the protagonist's psyche forms the party. Widely cited as the best-written script in gaming history.",
+                    public: "Glitchwave #1 All-Time. The 'core' gamer demographic rates this as the peak of the medium, aligning with critics but for its political depth."
+                },
+                focus: 5
+            },
+            {
+                id: "tlou1",
+                defaultTitle: "The Last of Us Part I",
+                year: 2013, genre: "Action-Adventure", dev: "Naughty Dog", critic: 95, user: 9.7,
+                ranks: { general: 0, story: 2, public: 4 },
+                reasons: { 
+                    story: "A post-apocalyptic road trip that elevated video game acting and scriptwriting to the prestige of cinema.",
+                    public: "**IMDb #2 (9.7)"
+                },
+                focus: 20
+            },
+            {
+                id: "silent_hill_2",
+                defaultTitle: "Silent Hill 2",
+                titles: { story: "Silent Hill 2 (2001/2024)", public: "Silent Hill 2 (2001)" },
+                year: 2001, genre: "Horror", dev: "Team Silent", critic: 89, user: 9.0,
+                ranks: { general: 0, story: 3, public: 6 },
+                reasons: { 
+                    story: "Psychological horror about guilt. The 2001 original is the 'Citizen Kane' of the genre; the remake retained the core narrative excellence.",
+                    public: "Glitchwave #2 All-Time. A cult classic that maintained a near-perfect user rating for two decades. Users value the 'In Water' ending."
+                },
+                focus: 30
+            },
+            {
+                id: "planescape",
+                defaultTitle: "Planescape: Torment",
+                year: 1999, genre: "RPG", dev: "Black Isle", critic: 91, user: 9.2,
+                ranks: { general: 0, story: 5, public: 0 },
+                reasons: { story: "A philosophical RPG exploring immortality and identity. Historically the benchmark for literary quality in games." },
+                focus: 5
+            },
+            {
+                id: "witcher_3",
+                defaultTitle: "The Witcher 3: Wild Hunt",
+                year: 2015, genre: "RPG", dev: "CD Projekt Red", critic: 93, user: 9.2,
+                ranks: { general: 0, story: 6, public: 1 },
+                reasons: { 
+                    story: "Praised for its 'shades of grey' morality and side quests that carry as much narrative weight as the main plot.",
+                    public: "**Metacritic User: 9.2"
+                },
+                focus: 40
+            },
+            {
+                id: "god_of_war",
+                defaultTitle: "God of War (2018)",
+                titles: { story: "God of War (2018) & Ragnarök", public: "God of War Ragnarök" },
+                year: 2018, genre: "Action-Adventure", dev: "Santa Monica Studio", critic: 94, user: 9.1,
+                ranks: { general: 0, story: 9, public: 10 },
+                reasons: { 
+                    story: "A deconstruction of the 'angry Spartan' trope, focusing on fatherhood. Praised for the 'one-shot' camera technique enhancing intimacy.",
+                    public: "IMDb Top 10. Users resonated deeply with the father-son conclusion. Holds massive popularity on PlayStation-centric user lists."
+                },
+                focus: 40
+            },
+            {
+                id: "edith_finch",
+                defaultTitle: "What Remains of Edith Finch",
+                year: 2017, genre: "Adventure", dev: "Giant Sparrow", critic: 88, user: 8.8,
+                ranks: { general: 0, story: 10, public: 0 },
+                reasons: { story: "A magical realism anthology. A masterclass in 'walking simulator' design, using unique mechanics for each vignette." },
+                focus: 10
+            },
+            {
+                id: "hades",
+                defaultTitle: "Hades",
+                year: 2020, genre: "Roguelike", dev: "Supergiant Games", critic: 93, user: 8.8,
+                ranks: { general: 0, story: 11, public: 0 },
+                reasons: { story: "A roguelike where death advances the plot. Won the Hugo Award and BAFTA for solving the 'ludonarrative dissonance' of failure." },
+                focus: 50
+            },
+            {
+                id: "tlou_2",
+                defaultTitle: "The Last of Us Part II",
+                year: 2020, genre: "Action-Adventure", dev: "Naughty Dog", critic: 93, user: 5.8,
+                ranks: { general: 0, story: 12, public: 0 },
+                reasons: { story: "Polarizing but critically revered for its bold structural choices regarding perspective and the cycle of violence." },
+                focus: 30
+            },
+            {
+                id: "chrono_trigger",
+                defaultTitle: "Chrono Trigger",
+                year: 1995, genre: "RPG", dev: "Square", critic: 92, user: 9.2,
+                ranks: { general: 0, story: 15, public: 24 },
+                reasons: { 
+                    story: "The gold standard for time-travel narratives. Its handling of causality and multiple endings remains a masterclass in JRPG writing.",
+                    public: "Metacritic User 9.2. The timeless classic. Users often cite it as the only RPG with 'no bad parts' and perfect pacing."
+                },
+                focus: 50
+            },
+            {
+                id: "mgs_3",
+                defaultTitle: "Metal Gear Solid 3: Snake Eater",
+                year: 2004, genre: "Action", dev: "Konami", critic: 91, user: 9.3,
+                ranks: { general: 0, story: 16, public: 16 },
+                reasons: { 
+                    story: "A Cold War spy thriller balancing Kojima's eccentricities with a grounded emotional core. The ending is legendary.",
+                    public: "Metacritic User 9.3. The ending is legendary among players. Consistently beats MGS1 and MGS2 in user narrative rankings."
+                },
+                focus: 40
+            },
+            {
+                id: "nier_automata",
+                defaultTitle: "NieR: Automata",
+                year: 2017, genre: "RPG", dev: "PlatinumGames", critic: 88, user: 8.9,
+                ranks: { general: 0, story: 17, public: 0 },
+                reasons: { story: "A story about androids and existentialism that requires multiple playthroughs to reveal its true narrative structure." },
+                focus: 40
+            },
+            {
+                id: "outer_wilds",
+                defaultTitle: "Outer Wilds",
+                year: 2019, genre: "Adventure", dev: "Mobius Digital", critic: 85, user: 8.7,
+                ranks: { general: 0, story: 18, public: 0 },
+                reasons: { story: "'Archaeological storytelling' where the player pieces together a time-loop mystery in any order they choose." },
+                focus: 20
+            },
+            {
+                id: "grim_fandango",
+                defaultTitle: "Grim Fandango",
+                year: 1998, genre: "Adventure", dev: "LucasArts", critic: 94, user: 8.4,
+                ranks: { general: 0, story: 19, public: 0 },
+                reasons: { story: "Celebrated for its witty dialogue, combining Aztec mythology with Casablanca-style noir in the Land of the Dead." },
+                focus: 10
+            },
+            {
+                id: "portal_2",
+                defaultTitle: "Portal 2",
+                year: 2011, genre: "Puzzle", dev: "Valve", critic: 95, user: 9.8,
+                ranks: { general: 0, story: 20, public: 9 },
+                reasons: { 
+                    story: "A dark comedy about AI. Stephen Merchant’s performance and the environmental storytelling of Aperture’s history are cited as comedic genius.",
+                    public: "SteamDB Highest Rated. The highest-rated game on Steam. Users universally love the humor and co-op story. It is the safest '10/10' recommendation."
+                },
+                focus: 60
+            },
+            {
+                id: "kotor",
+                defaultTitle: "Star Wars: KOTOR",
+                year: 2003, genre: "RPG", dev: "BioWare", critic: 94, user: 9.0,
+                ranks: { general: 0, story: 21, public: 25 },
+                reasons: { 
+                    story: "Famous for the Revan twist, which legitimized the narrative potential of licensed IP games.",
+                    public: "Steam Legacy Ratings. Still held as the best Star Wars story ever told, surpassing the films in the eyes of many gamers."
+                },
+                focus: 40
+            },
+            {
+                id: "kentucky_route_zero",
+                defaultTitle: "Kentucky Route Zero",
+                year: 2020, genre: "Adventure", dev: "Cardboard Computer", critic: 88, user: 7.9,
+                ranks: { general: 0, story: 22, public: 0 },
+                reasons: { story: "A magical realist adventure praised for its debt to Southern Gothic theater and literary aspirations." },
+                focus: 5
+            },
+            {
+                id: "firewatch",
+                defaultTitle: "Firewatch",
+                year: 2016, genre: "Adventure", dev: "Campo Santo", critic: 81, user: 8.0,
+                ranks: { general: 0, story: 23, public: 0 },
+                reasons: { story: "A mystery told almost entirely through radio conversations, praised for naturalistic dialogue and relationship building." },
+                focus: 10
+            },
+            {
+                id: "horizon_zero_dawn",
+                defaultTitle: "Horizon Zero Dawn",
+                year: 2017, genre: "Action-Adventure", dev: "Guerrilla", critic: 89, user: 8.4,
+                ranks: { general: 0, story: 24, public: 0 },
+                reasons: { story: "Critics were surprised by the depth of the hard sci-fi backstory explaining the robotic dinosaurs, hidden within an action game." },
+                focus: 50
+            },
+            {
+                id: "cyberpunk_2077",
+                defaultTitle: "Cyberpunk 2077",
+                year: 2020, genre: "RPG", dev: "CD Projekt Red", critic: 86, user: 7.1,
+                ranks: { general: 0, story: 25, public: 20 },
+                reasons: { 
+                    story: "Despite launch issues, the narrative (especially with Phantom Liberty) is acclaimed for character writing and cyberpunk themes.",
+                    public: "SteamDB Recovery Arc. Following the anime and 2.0 update, user sentiment shifted. Players now champion V’s story as a tragic masterpiece."
+                },
+                focus: 50
+            },
+            // PUBLIC LIST EXCLUSIVES
+            {
+                id: "walking_dead",
+                defaultTitle: "The Walking Dead: Season One",
+                year: 2012, genre: "Adventure", dev: "Telltale Games", critic: 92, user: 9.0,
+                ranks: { general: 0, story: 0, public: 3 },
+                reasons: { public: "Glitchwave #2 Narrative Adventure. The ending is frequently cited by users as the 'saddest moment in gaming.' High rank on dedicated narrative lists." },
+                focus: 10
+            },
+            {
+                id: "undertale",
+                defaultTitle: "Undertale",
+                year: 2015, genre: "RPG", dev: "Toby Fox", critic: 92, user: 9.0,
+                ranks: { general: 0, story: 0, public: 8 },
+                reasons: { public: "GameFAQs Poll Winner. A massive fan favorite due to its subversion of RPG tropes and the emotional weight of the 'Pacifist' vs. 'Genocide' runs." },
+                focus: 40
+            },
+            {
+                id: "ffxiv",
+                defaultTitle: "Final Fantasy XIV: Shadowbringers",
+                year: 2019, genre: "MMORPG", dev: "Square Enix", critic: 90, user: 9.1,
+                ranks: { general: 0, story: 0, public: 12 },
+                reasons: { public: "Metacritic User 9.1. Uniquely for an MMO, this expansion is rated by users as one of the best FF stories ever, surpassing single-player entries." },
+                focus: 60
+            },
+            {
+                id: "persona_5_royal",
+                defaultTitle: "Persona 5 Royal",
+                year: 2020, genre: "RPG", dev: "Atlus", critic: 95, user: 9.1,
+                ranks: { general: 0, story: 0, public: 14 },
+                reasons: { public: "Glitchwave Top RPG. The 100+ hour length is seen as a positive by users who bond with the cast. 'Royal' content added valued narrative layers." },
+                focus: 50
+            },
+            {
+                id: "1000xresist",
+                defaultTitle: "1000xRESIST",
+                year: 2024, genre: "Adventure", dev: "Sunset Visitor", critic: 89, user: 9.5,
+                ranks: { general: 0, story: 0, public: 15 },
+                reasons: { public: "Glitchwave #1 Narrative Adventure. An indie darling. Though less known than AAA titles, those who play it rate it essentially perfect." },
+                focus: 10
+            },
+            {
+                id: "detroit",
+                defaultTitle: "Detroit: Become Human",
+                year: 2018, genre: "Adventure", dev: "Quantic Dream", critic: 78, user: 8.7,
+                ranks: { general: 0, story: 0, public: 17 },
+                reasons: { public: "Glitchwave #15 Narrative. While critics were mixed on the allegory, users love the 'flowchart' system showing choice impact. Highly rated for replayability." },
+                focus: 10
+            },
+            {
+                id: "life_is_strange",
+                defaultTitle: "Life is Strange",
+                year: 2015, genre: "Adventure", dev: "Dontnod", critic: 85, user: 8.6,
+                ranks: { general: 0, story: 0, public: 18 },
+                reasons: { public: "Glitchwave #8 Narrative. A defining game for a generation of gamers. The 'Bae or Bay' choice remains a massive discussion point." },
+                focus: 10
+            },
+            {
+                id: "hollow_knight",
+                defaultTitle: "Hollow Knight",
+                year: 2017, genre: "Metroidvania", dev: "Team Cherry", critic: 90, user: 9.1,
+                ranks: { general: 0, story: 0, public: 19 },
+                reasons: { public: "Steam Top Rated. While gameplay-first, the environmental storytelling and lore are rated nearly as highly as Dark Souls by the community." },
+                focus: 90
+            },
+            {
+                id: "ghost_of_tsushima",
+                defaultTitle: "Ghost of Tsushima",
+                year: 2020, genre: "Action-Adventure", dev: "Sucker Punch", critic: 83, user: 9.2,
+                ranks: { general: 0, story: 0, public: 21 },
+                reasons: { public: "Metacritic User 9.2. Users rate this higher than critics, citing the emotional weight of Jin Sakai’s code of honor. Won 'Player's Voice' at TGA." },
+                focus: 60
+            },
+            {
+                id: "omori",
+                defaultTitle: "Omori",
+                year: 2020, genre: "RPG", dev: "OMOCAT", critic: 87, user: 9.1,
+                ranks: { general: 0, story: 0, public: 22 },
+                reasons: { public: "Metacritic User 9.1. A cult hit regarding trauma. Similar to Undertale, it has a rabid fanbase that rates it 10/10 for emotional impact." },
+                focus: 30
+            },
+            {
+                id: "yakuza_0",
+                defaultTitle: "Yakuza 0",
+                year: 2015, genre: "Action", dev: "Ryu Ga Gotoku", critic: 85, user: 9.0,
+                ranks: { general: 0, story: 0, public: 23 },
+                reasons: { public: "Steam Overwhelmingly Positive. The perfect mix of melodrama and absurdity. Users cite Majima’s origin story as the peak of the series." },
+                focus: 60
+            }
+        ];
+
+        let currentTab = 'general';
+        let selectedGameId = null;
+        let chartInstances = {};
+
+        function getListData(tab) {
+            return gamesDB
+                .filter(g => g.ranks[tab] > 0)
+                .sort((a, b) => a.ranks[tab] - b.ranks[tab]);
+        }
+
+        function renderList() {
+            const listContainer = document.getElementById('ranking-list');
+            const data = getListData(currentTab);
+            listContainer.innerHTML = '';
+
+            data.forEach(game => {
+                const rank = game.ranks[currentTab];
+                const isActive = game.id === selectedGameId;
+                const activeTitle = (game.titles && game.titles[currentTab]) ? game.titles[currentTab] : game.defaultTitle;
+                
+                let badgeColor = 'bg-gray-200 text-gray-700';
+                if(currentTab === 'general') badgeColor = 'bg-primary text-white';
+                if(currentTab === 'story') badgeColor = 'bg-accent text-white';
+                if(currentTab === 'public') badgeColor = 'bg-scoreUser text-white';
+
+                const item = document.createElement('div');
+                item.className = `p-3 rounded-lg border cursor-pointer transition-all duration-200 flex items-center space-x-3 select-none tap-highlight-transparent
+                    ${isActive ? 'bg-primary border-primary shadow-md' : 'bg-white border-gray-100 hover:bg-gray-50'}`;
+                
+                // Add active-scale effect
+                item.onclick = () => selectGame(game.id);
+
+                item.innerHTML = `
+                    <div class="flex-shrink-0 w-8 h-8 ${badgeColor} rounded-full flex items-center justify-center font-bold text-sm font-serif">
+                        ${rank}
+                    </div>
+                    <div class="flex-grow min-w-0">
+                        <h4 class="text-sm font-bold truncate ${isActive ? 'text-white' : 'text-primary'}">${activeTitle}</h4>
+                        <p class="text-xs truncate ${isActive ? 'text-gray-300' : 'text-textMuted'}">${game.year}</p>
+                    </div>
+                    <div class="text-right flex-shrink-0 hidden sm:block">
+                         <span class="text-xs font-mono font-bold ${isActive ? 'text-green-300' : 'text-green-600'}">${game.critic}</span>
+                    </div>
+                `;
+                listContainer.appendChild(item);
+            });
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            
+            ['general', 'story', 'public'].forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === tab) {
+                    btn.classList.remove('text-textMuted', 'hover:text-primary');
+                    btn.classList.add('bg-white', 'shadow-sm', 'text-primary');
+                } else {
+                    btn.classList.add('text-textMuted', 'hover:text-primary');
+                    btn.classList.remove('bg-white', 'shadow-sm', 'text-primary');
+                }
+            });
+
+            const titles = { 'general': 'Critical Consensus', 'story': 'Narrative Masterpieces', 'public': 'The People\'s Choice' };
+            const descs = { 'general': 'Aggregate professional review scores.', 'story': 'Ranking weighted by writing quality.', 'public': 'Ranking based on user reviews.' };
+            const reasonLabels = { 'general': 'Primary Rationale', 'story': 'Narrative Profile', 'public': 'Data Source & Consensus' };
+            
+            document.getElementById('list-title').textContent = titles[tab];
+            document.getElementById('list-desc').textContent = descs[tab];
+            document.getElementById('reason-label').textContent = reasonLabels[tab];
+
+            // Reset selection or auto-select #1 (Desktop only usually, but fine for state)
+            selectedGameId = null;
+            renderList();
+            
+            // On desktop, auto-select first. On mobile, clear selection/close modal.
+            if (window.innerWidth >= 1024) {
+                 const topGame = getListData(tab)[0];
+                 if(topGame) selectGame(topGame.id);
+            } else {
+                closeModal();
+            }
+            
+            updateCharts();
+        }
+
+        function selectGame(id) {
+            selectedGameId = id;
+            const game = gamesDB.find(g => g.id === id);
+            
+            // Modal Logic: Show container (it acts as modal on mobile, col on desktop)
+            const container = document.getElementById('detail-view-container');
+            container.classList.remove('hidden');
+            container.classList.add('flex'); // Needed for centering modal content
+
+            // Internal View Logic
+            document.getElementById('empty-state').classList.remove('flex');
+            document.getElementById('empty-state').classList.add('hidden');
+            document.getElementById('active-state').classList.remove('hidden');
+            document.getElementById('active-state').classList.add('flex');
+
+            // Populate
+            const activeTitle = (game.titles && game.titles[currentTab]) ? game.titles[currentTab] : game.defaultTitle;
+            const activeReason = (game.reasons && game.reasons[currentTab]) ? game.reasons[currentTab] : (game.reasons.general || "See other list for analysis.");
+            const genericDesc = `A ${game.genre} title by ${game.dev} released in ${game.year}.`;
+
+            document.getElementById('game-title').textContent = activeTitle;
+            document.getElementById('game-rank').textContent = `#${game.ranks[currentTab]}`;
+            document.getElementById('game-year').textContent = game.year;
+            document.getElementById('game-genre').textContent = game.genre;
+            document.getElementById('game-dev').textContent = game.dev;
+            document.getElementById('score-critic').textContent = game.critic;
+            document.getElementById('score-user').textContent = game.user;
+            document.getElementById('game-reasoning').textContent = activeReason;
+            document.getElementById('game-desc').textContent = genericDesc;
+
+            const bar = document.getElementById('game-focus-bar');
+            bar.style.width = `${game.focus}%`;
+            if(game.focus < 40) bar.classList.replace('bg-primary', 'bg-accent');
+            else bar.classList.replace('bg-accent', 'bg-primary');
+
+            renderList();
+        }
+
+        function closeModal() {
+            // Only valid for mobile view effectively
+            const container = document.getElementById('detail-view-container');
+            container.classList.add('hidden');
+            container.classList.remove('flex');
+            
+            // Deselect visual state in list? 
+            // selectedGameId = null; // Optional: Keep selection highlighted or clear it. Keeping it is better for "I just looked at this" context.
+            renderList();
+        }
+
+        // --- CHARTS ---
+        function initCharts() {
+            const commonOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grid: { display: false } },
+                    x: { grid: { display: false } }
+                }
+            };
+
+            chartInstances.genre = new Chart(document.getElementById('genreChart').getContext('2d'), {
+                type: 'bar', data: { labels: [], datasets: [] }, options: commonOptions
+            });
+
+            chartInstances.era = new Chart(document.getElementById('eraChart').getContext('2d'), {
+                type: 'line', data: { labels: [], datasets: [] }, options: commonOptions
+            });
+        }
+
+        function updateCharts() {
+            const data = getListData(currentTab);
+            const genreCounts = {};
+            data.forEach(g => genreCounts[g.genre] = (genreCounts[g.genre] || 0) + 1);
+            chartInstances.genre.data = {
+                labels: Object.keys(genreCounts),
+                datasets: [{ label: 'Count', data: Object.values(genreCounts), backgroundColor: '#C5A365', borderRadius: 4 }]
+            };
+            chartInstances.genre.update();
+
+            const eraCounts = { "90s": 0, "00s": 0, "10s": 0, "20s": 0 };
+            data.forEach(g => {
+                if(g.year < 2000) eraCounts["90s"]++;
+                else if(g.year < 2010) eraCounts["00s"]++;
+                else if(g.year < 2020) eraCounts["10s"]++;
+                else eraCounts["20s"]++;
+            });
+            chartInstances.era.data = {
+                labels: Object.keys(eraCounts),
+                datasets: [{ 
+                    label: 'Count', data: Object.values(eraCounts), 
+                    borderColor: '#2D3748', backgroundColor: 'rgba(45, 55, 72, 0.1)', fill: true, tension: 0.3 
+                }]
+            };
+            chartInstances.era.update();
+        }
+
+        window.onload = function() {
+            initCharts();
+            switchTab('general');
+            
+            // Responsive Reset: If window resized to desktop, ensure detail view is visible
+            window.onresize = () => {
+                if (window.innerWidth >= 1024) {
+                    const container = document.getElementById('detail-view-container');
+                    container.classList.remove('hidden');
+                    container.classList.add('flex'); // Ensure flex layout for desktop column
+                } else {
+                    // If resizing to mobile, hide modal unless explicitly open?
+                    // Better to just hide it to reset state and avoid weird overlaps
+                    // closeModal();
+                }
+            };
+        };
+    </script>
+</body>
+</html>
